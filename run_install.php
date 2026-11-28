@@ -100,7 +100,7 @@ function compareDatabases(string $leftDatabase, string $rightDatabase)
 function getOperations(Connection $connection): array
 {
     $list = [];
-    $result = $connection->fetchAssociative('SELECT category_id, name, http_method, http_path, http_code, action FROM fusio_operation ORDER BY category_id ASC, name ASC');
+    $result = $connection->fetchAllAssociative('SELECT category_id, name, http_method, http_path, http_code, action FROM fusio_operation ORDER BY category_id ASC, name ASC');
     foreach ($result as $row) {
         $list[] = implode('-', $row);
     }
