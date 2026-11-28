@@ -110,6 +110,7 @@ function getOperations(Connection $connection): array
     $result = $connection->fetchAllAssociative('SELECT * FROM fusio_operation WHERE category_id IN (2, 3, 4, 5)');
     foreach ($result as $row) {
         unset($row['id']);
+        ksort($row);
         $list[] = json_encode($row);
     }
 
