@@ -86,12 +86,10 @@ function compareDatabases(string $leftDatabase, string $rightDatabase)
     $migratedOperations = getOperations($migratedConnection);
     $newOperations = getOperations($newConnection);
 
-    if (arrayHasDiff($migratedOperations, $newOperations)) {
-        echo 'Migrated operations:' . "\n";
-        echo implode("\n", $migratedOperations) . "\n";
-
-        echo 'New operations:' . "\n";
-        echo implode("\n", $newOperations) . "\n";
+    $diff = arrayDiff($migratedOperations, $newOperations);
+    if (count($diff) > 0) {
+        echo 'Diff operations:' . "\n";
+        echo implode("\n", $diff) . "\n";
 
         throw new RuntimeException('Migrated operations differs from a fresh installation');
     }
@@ -100,21 +98,33 @@ function compareDatabases(string $leftDatabase, string $rightDatabase)
 function getOperations(Connection $connection): array
 {
     $list = [];
-    $result = $connection->fetchAllAssociative('SELECT category_id, name, http_method, http_path, http_code, action FROM fusio_operation ORDER BY category_id ASC, name ASC');
+    $result = $connection->fetchAllAssociative('SELECT * FROM fusio_operation');
     foreach ($result as $row) {
-        $list[] = implode('-', $row);
+        unset($row['id']);
+        $list[] = json_encode($row);
     }
+
+    sort($list);
 
     return $list;
 }
 
-function arrayHasDiff(array $left, array $right): bool
+function arrayDiff(array $left, array $right): array
 {
-    if (count($left) !== count($right)) {
-        return true;
+    $l = array_count_values($left);
+    $r = array_count_values($right);
+
+    $diff = [];
+    foreach (array_keys($l + $r) as $key) {
+        $delta = ($l[$key] ?? 0) - ($r[$key] ?? 0);
+        if ($delta > 0) {
+            $diff[] = 'only in migrated (x' . $delta . '): ' . $key;
+        } elseif ($delta < 0) {
+            $diff[] = 'only in fresh (x' . (-$delta) . '): ' . $key;
+        }
     }
 
-    return count(array_diff($left, $right)) > 0;
+    return $diff;
 }
 
 function runSDKGeneration(string $folder, string $filter)
