@@ -1,6 +1,7 @@
 {
     "require": {
         "ext-json": "*",
+        "ext-zip": "*",
         "symfony/process": "^6.0",
         "guzzlehttp/guzzle": "^7.0",
         "doctrine/dbal": "^3.6",
