@@ -1,5 +1,7 @@
 <?php
 
+use Doctrine\DBAL\Connection;
+
 require __DIR__ . '/vendor/autoload.php';
 
 define('DATABASE', getenv('APP_CONNECTION'));
@@ -63,6 +65,7 @@ function runInstall(string $folder, string $database)
 
 function compareDatabases(string $leftDatabase, string $rightDatabase)
 {
+    // schema
     $migratedConnection = newConnection($leftDatabase);
     $newConnection = newConnection($rightDatabase);
 
@@ -78,6 +81,40 @@ function compareDatabases(string $leftDatabase, string $rightDatabase)
 
         throw new RuntimeException('Migrated database differs from a fresh installation');
     }
+
+    // data
+    $migratedOperations = getOperations($migratedConnection);
+    $newOperations = getOperations($newConnection);
+
+    if (arrayHasDiff($migratedOperations, $newOperations)) {
+        echo 'Migrated operations:' . "\n";
+        echo implode("\n", $migratedOperations) . "\n";
+
+        echo 'New operations:' . "\n";
+        echo implode("\n", $newOperations) . "\n";
+
+        throw new RuntimeException('Migrated operations differs from a fresh installation');
+    }
+}
+
+function getOperations(Connection $connection): array
+{
+    $list = [];
+    $result = $connection->fetchAssociative('SELECT category_id, name, http_method, http_path, http_code, action FROM fusio_operation ORDER BY category_id ASC, name ASC');
+    foreach ($result as $row) {
+        $list[] = implode('-', $row);
+    }
+
+    return $list;
+}
+
+function arrayHasDiff(array $left, array $right): bool
+{
+    if (count($left) !== count($right)) {
+        return true;
+    }
+
+    return count(array_diff($left, $right)) > 0;
 }
 
 function runSDKGeneration(string $folder, string $filter)
@@ -166,7 +203,7 @@ function getEnvVars(string $database): array
     return $env;
 }
 
-function newConnection(string $database): \Doctrine\DBAL\Connection
+function newConnection(string $database): Connection
 {
     $params = (new \Doctrine\DBAL\Tools\DsnParser())->parse($database);
     return \Doctrine\DBAL\DriverManager::getConnection($params);
